@@ -11,7 +11,7 @@ from sqlalchemy import func, select, update
 from app.db.base import utcnow
 from app.models import Run, RunEvent
 from app.services.runs import prune_stream_events
-from app.worker.executor import TOOL_NOTE_HEADER
+from app.worker.executor import strip_tool_echo
 from tests.fakes import FakeLlama, drain_runs, parse_sse
 
 
@@ -53,12 +53,16 @@ async def test_later_turns_remember_which_tools_ran(
     await say(client, auth_headers, conv["id"], "What did you do before?")
     await drain_runs(sessionmaker, gateway, settings)
 
-    replayed = [m for m in fake.requests[-1]["messages"] if m["role"] == "assistant"]
-    assert len(replayed) == 1
-    content = replayed[0]["content"]
-    assert content.startswith(TOOL_NOTE_HEADER)
-    assert '- list_files({"path":"."}) → ok:' in content
-    assert content.endswith("Nothing there yet.")
+    # Replayed as the model's own structured calls, never as text in its reply (which
+    # small models learned to copy into their answers).
+    messages = fake.requests[-1]["messages"]
+    roles = [m["role"] for m in messages]
+    assert roles == ["system", "user", "assistant", "tool", "assistant", "user"]
+    call = messages[2]["tool_calls"][0]
+    assert call["function"] == {"name": "list_files", "arguments": '{"path":"."}'}
+    assert messages[3]["tool_call_id"] == call["id"]
+    assert messages[4]["content"] == "Nothing there yet."
+    assert all("Tools used" not in (m.get("content") or "") for m in messages)
 
 
 async def test_tool_summaries_can_be_switched_off(
@@ -75,8 +79,21 @@ async def test_tool_summaries_can_be_switched_off(
     await drain_runs(sessionmaker, gateway, settings)
     await say(client, auth_headers, conv["id"], "And?")
     await drain_runs(sessionmaker, gateway, settings)
-    replayed = [m for m in fake.requests[-1]["messages"] if m["role"] == "assistant"]
-    assert replayed[0]["content"] == "Empty."
+    replayed = [m for m in fake.requests[-1]["messages"] if m["role"] in ("assistant", "tool")]
+    assert [m["content"] for m in replayed] == ["Empty."]
+
+
+def test_copied_tool_summaries_are_cleaned_from_replayed_replies():
+    leaked = (
+        "(Tools used for this reply, summarised by the app; not part of the reply;)\n\n"
+        '- web_search({"query":"CVE"}) → ok: Web search results for ...\n'
+        '- web_fetch({"url":"https://example.com"}) → ok: # Bulletin\n\n'
+        "It needs no login to exploit."
+    )
+    assert strip_tool_echo(leaked) == "It needs no login to exploit."
+    assert strip_tool_echo("A normal answer (with brackets) → fine.") == (
+        "A normal answer (with brackets) → fine."
+    )
 
 
 async def test_stream_events_of_finished_runs_are_pruned(

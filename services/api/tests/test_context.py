@@ -44,3 +44,36 @@ def test_consecutive_roles_merged_and_empty_skipped():
 def test_must_end_with_user():
     with pytest.raises(AppError):
         build_context("sys", h(("user", "a"), ("assistant", "b")), None)
+
+
+def _reply_with_tools(group: int, answer: str) -> list[HistoryItem]:
+    call = {"id": f"c{group}", "type": "function", "function": {"name": "f", "arguments": "{}"}}
+    return [
+        HistoryItem("assistant", "", tool_calls=[call], group=group),
+        HistoryItem("tool", "r" * 300, tool_call_id=f"c{group}", group=group),
+        HistoryItem("assistant", answer, group=group),
+    ]
+
+
+def test_tool_turns_are_replayed_structured_and_dropped_as_one_reply():
+    history = [
+        HistoryItem("user", "first"),
+        *_reply_with_tools(1, "done"),
+        HistoryItem("user", "latest"),
+    ]
+    built = build_context("sys", history, None)
+    assert [m.role for m in built.messages] == [
+        "system",
+        "user",
+        "assistant",
+        "tool",
+        "assistant",
+        "user",
+    ]
+    assert built.messages[2].tool_calls[0]["id"] == "c1"
+    assert built.messages[3].tool_call_id == "c1"
+    # Not enough room for the tool result: the whole reply goes, never half of it (a tool
+    # result without its call is rejected by chat templates).
+    budget = estimate_tokens("sys") + estimate_tokens("latest") + estimate_tokens("done") + 20
+    built = build_context("sys", history, budget)
+    assert [m.role for m in built.messages] == ["system", "user"]

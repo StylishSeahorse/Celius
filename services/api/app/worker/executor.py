@@ -25,6 +25,7 @@ the model is still processing the prompt.
 import asyncio
 import json
 import logging
+import re
 import time
 import uuid
 from dataclasses import dataclass, field, replace
@@ -280,8 +281,14 @@ def _delta_event(message_id: uuid.UUID, state: _StreamState) -> dict[str, Any]:
     return data
 
 
-TOOL_NOTE_HEADER = "(Tools used for this reply, summarised by the app; not part of the reply:)"
 TOOL_NOTE_STATUSES = (ToolCallStatus.completed, ToolCallStatus.failed, ToolCallStatus.refused)
+# What earlier versions of Celius put in the prompt as text; small models learned to copy
+# it into their replies. Replies that did are cleaned before they are replayed.
+_LEAKED_TOOL_NOTE = re.compile(
+    r"^[ \t]*\(Tools used for this reply[^\n]*\n?(?:[ \t]*(?:[-*•][ \t]*)?"
+    r"[A-Za-z_][\w.:-]*\(.*(?:→|->).*(?:\n|$)|[ \t]*\n)*",
+    re.MULTILINE,
+)
 
 
 def _clip(text: str, limit: int) -> str:
@@ -289,12 +296,20 @@ def _clip(text: str, limit: int) -> str:
     return text if len(text) <= limit else text[: max(limit - 1, 0)] + "…"
 
 
-async def _tool_history_notes(db, message_ids: list[uuid.UUID], settings: Settings) -> dict:
-    """For earlier replies: which tools ran, with what, and what came back (shortened).
+def strip_tool_echo(text: str) -> str:
+    """A reply without a copied tool summary (see _LEAKED_TOOL_NOTE)."""
+    if "Tools used for this reply" not in text:
+        return text
+    return _LEAKED_TOOL_NOTE.sub("", text).strip()
 
-    Only a reply's final text is replayed otherwise, so the model would forget that it
-    already wrote `report.docx` or what a search returned.
-    """
+
+async def _tool_history(
+    db, message_ids: list[uuid.UUID], settings: Settings
+) -> dict[uuid.UUID, list[HistoryItem]]:
+    """For earlier replies: the tools they ran, as the model's own tool calls and their
+    (shortened) results, so it remembers that it already wrote `report.docx` or what a
+    search returned. Structured, never text in the reply: a model shown a summary of its
+    tool use in its own words starts writing such summaries itself."""
     limit = settings.tool_history_result_chars
     if not message_ids or limit <= 0:
         return {}
@@ -306,16 +321,39 @@ async def _tool_history_notes(db, message_ids: list[uuid.UUID], settings: Settin
             .order_by(ToolCall.message_id, ToolCall.step, ToolCall.position)
         )
     ).all()
-    lines: dict[uuid.UUID, list[str]] = {}
+    steps: dict[uuid.UUID, dict[int, list[ToolCall]]] = {}
     for call in calls:
-        args = _clip(canonical_json(call.arguments), 160)
-        if call.status == ToolCallStatus.refused:
-            outcome = "not run: " + _clip(call.decision_reason or "refused", 120)
-        else:
-            label = "error" if call.is_error or call.status == ToolCallStatus.failed else "ok"
-            outcome = f"{label}: " + _clip(call.model_content or "", limit)
-        lines.setdefault(call.message_id, []).append(f"- {call.tool_name}({args}) → {outcome}")
-    return {mid: "\n".join([TOOL_NOTE_HEADER, *items]) for mid, items in lines.items()}
+        steps.setdefault(call.message_id, {}).setdefault(call.step, []).append(call)
+    replay: dict[uuid.UUID, list[HistoryItem]] = {}
+    for message_id, by_step in steps.items():
+        items = replay.setdefault(message_id, [])
+        for step in sorted(by_step):
+            rows = by_step[step]
+            ids = [row.model_call_id or f"call_{row.id.hex[:16]}" for row in rows]
+            items.append(
+                HistoryItem(
+                    "assistant",
+                    "",
+                    tool_calls=[
+                        {
+                            "id": call_id,
+                            "type": "function",
+                            "function": {
+                                "name": row.tool_name,
+                                "arguments": canonical_json(row.arguments),
+                            },
+                        }
+                        for call_id, row in zip(ids, rows, strict=True)
+                    ],
+                )
+            )
+            for call_id, row in zip(ids, rows, strict=True):
+                if row.status == ToolCallStatus.refused:
+                    result = "Not run: " + _clip(row.decision_reason or "refused", 200)
+                else:
+                    result = _clip(row.model_content or "No result.", limit)
+                items.append(HistoryItem("tool", result, tool_call_id=call_id))
+    return replay
 
 
 async def _queue_push(db, run_id: uuid.UUID, body: str, *, urgency: str = "normal") -> None:
@@ -1590,11 +1628,15 @@ async def _prepare(
                 else settings.max_attachment_prompt_chars * max(latest_files, 1)
             )
             readable = toolset is not None and "read_file" in toolset.offered
-            tool_notes = await _tool_history_notes(
-                db, [m.id for m in path if m.role == MessageRole.assistant], settings
+            tool_replay = (
+                await _tool_history(
+                    db, [m.id for m in path if m.role == MessageRole.assistant], settings
+                )
+                if toolset is not None
+                else {}
             )
             history: list[HistoryItem] = []
-            for message in path:
+            for group, message in enumerate(path):
                 text = message_text(parts[message.id])
                 if message.role == MessageRole.user:
                     files = attachments.get(message.id, [])
@@ -1617,12 +1659,15 @@ async def _prepare(
                 elif message.role == MessageRole.assistant and (
                     message.status == MessageStatus.complete
                 ):
-                    note = tool_notes.get(message.id)
+                    text = strip_tool_echo(text)
                     steered = [p.text for p in parts[message.id] if p.type == "steer" and p.text]
                     if steered:
                         said = " / ".join(f"“{t}”" for t in steered)
                         text = f"{text}\n\n(While this reply was written, the user added: {said})"
-                    history.append(HistoryItem("assistant", f"{note}\n\n{text}" if note else text))
+                    for item in tool_replay.get(message.id, []):
+                        item.group = group
+                        history.append(item)
+                    history.append(HistoryItem("assistant", text, group=group))
 
             built = build_context(prompt.render(), history, budget)
         except (ModelGatewayError, AppError) as exc:
