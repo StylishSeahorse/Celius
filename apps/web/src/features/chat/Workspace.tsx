@@ -227,6 +227,7 @@ export function Workspace({ me, onLogout }: { me: Me; onLogout: () => void }) {
     },
     onConversationCreated: (id) => {
       setDraftRemote(null); // the next new chat starts in the sandbox again
+      setDraftMode("chat"); // ...and as a Chat
       select(id);
     },
     onChanged: () => {
@@ -322,7 +323,14 @@ export function Workspace({ me, onLogout }: { me: Me; onLogout: () => void }) {
           storage={storage}
           search={search}
           onSearch={setSearch}
-          onSelect={select}
+          onSelect={(id) => {
+            if (id === null) {
+              // "+ New chat" starts a plain Chat, in the sandbox, whatever the last one was.
+              setDraftMode("chat");
+              setDraftRemote(null);
+            }
+            select(id);
+          }}
           onSelectProject={(id) => {
             // Filtering is browsing: keep the (phone) sidebar open to show the project's chats.
             setProjectId(id);

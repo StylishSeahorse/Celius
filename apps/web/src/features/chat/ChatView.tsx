@@ -520,9 +520,9 @@ function ModeSwitch({
             key={o.key}
             role="radio"
             aria-checked={active}
-            disabled={disabled || locked || active}
+            disabled={disabled || locked}
             title={locked ? "This chat works on a machine. End its session there first." : o.help}
-            onClick={() => onChange(o.key)}
+            onClick={() => !active && onChange(o.key)}
             className={`rounded px-2.5 py-0.5 ${
               active ? "bg-panel font-medium text-ink" : "text-muted hover:text-ink disabled:hover:text-muted"
             } disabled:cursor-default`}
