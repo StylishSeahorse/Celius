@@ -156,9 +156,10 @@ test("a new chat is a Chat: no files or code, and the tool permissions are only 
   await newChat(page);
   await expect(page.getByRole("radio", { name: "Chat" })).toHaveAttribute("aria-checked", "true");
   await expect(page.getByLabel("Tool permissions")).toHaveCount(0);
+  // Writing files isn't offered to a Chat: it answers without a tool.
   await send(page, "[tool:write] save a greeting");
-  const card = chat(page).getByTestId("tool-call");
-  await expect(card).toHaveAttribute("data-status", "refused");
+  await expect(lastReply(page)).toContainText("You said");
+  await expect(chat(page).getByTestId("tool-call")).toHaveCount(0);
   await codeChat(page);
   await expect(page.getByLabel("Tool permissions")).toBeVisible();
 });
