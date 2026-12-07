@@ -142,8 +142,13 @@ export interface ConversationCreate {
   project_id?: string | null;
   reasoning?: boolean | null;
   tool_profile?: string | null;
+  mode?: ChatMode;
   memory_enabled?: boolean;
 }
+
+/** "chat": web search and memory, searches without asking. "code": also files, code,
+ * the shell and git, in the sandbox or on a machine, with the tool profile's approvals. */
+export type ChatMode = "chat" | "code";
 
 export interface MessageBody {
   client_message_id: string;
@@ -336,6 +341,8 @@ export const api = {
     enabled?: boolean;
     auto_extract?: boolean;
     require_review?: boolean;
+    recall_chats?: boolean;
+    show_usage?: boolean;
     extract_categories?: MemoryCategory[];
   }) => request<MemorySettings>("/memory/settings", json("PUT", body)),
   memories: (status: "active" | "proposed", q?: string, category?: MemoryCategory) =>

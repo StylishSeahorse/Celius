@@ -234,6 +234,8 @@ async def open_session(
         permissions=_clean_permissions(permissions or {}),
     )
     db.add(session)
+    # Working on a machine is coding: the chat gets the workspace tools, there.
+    conversation.mode = "code"
     await db.flush()
     enqueue_command(
         db,

@@ -21,6 +21,7 @@ def model_handler(fake):
 
 
 async def new_conversation(client, headers, **body) -> dict:
+    body.setdefault("mode", "code")  # plans are for Code chats
     response = await client.post("/api/v1/conversations", json=body, headers=headers)
     assert response.status_code == 201, response.text
     return response.json()

@@ -95,7 +95,7 @@ async def alices_world(client, sessionmaker, settings, gateway, fake, admin_head
     conv = (
         await client.post(
             "/api/v1/conversations",
-            json={"project_id": project["id"], "tool_profile": "standard"},
+            json={"project_id": project["id"], "tool_profile": "standard", "mode": "code"},
             headers=alice,
         )
     ).json()

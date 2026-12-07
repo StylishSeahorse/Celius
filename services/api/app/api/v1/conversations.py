@@ -19,6 +19,7 @@ from app.schemas.conversations import (
 )
 from app.services import conversations as svc
 from app.services.chat import submit_message
+from app.services.memory.store import user_prefs
 from app.services.remote import sessions as remote_sessions
 from app.services.tools.calls import calls_for_messages
 from app.services.tools.policy import conversation_grants
@@ -33,9 +34,13 @@ async def conversation_detail(db: AsyncSession, conversation) -> ConversationDet
     parts = await svc.load_parts(db, path)
     run = await svc.active_run(db, conversation.id)
     calls = await calls_for_messages(db, [m.id for m in path if m.role == MessageRole.assistant])
+    # Which memories and chats a reply was given is kept, but shown only to those who
+    # asked to see it (memory settings).
+    show_memory = (await user_prefs(db, conversation.owner_id, get_settings())).show_usage
     messages = []
     for m in path:
-        out = svc.message_out(m, parts[m.id], siblings[m.id])
+        shown = [p for p in parts[m.id] if show_memory or p.type != "memory"]
+        out = svc.message_out(m, shown, siblings[m.id])
         out.tool_calls = calls.get(m.id, [])
         messages.append(out)
     remote = await remote_sessions.summaries_for(db, get_settings(), [conversation.id])

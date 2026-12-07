@@ -34,6 +34,7 @@ async def sandbox(settings, tmp_path):
 
 
 async def start(client, headers, text="Do it", **conversation) -> tuple[dict, dict]:
+    conversation.setdefault("mode", "code")  # files and code: a Code chat
     created = await client.post("/api/v1/conversations", json=conversation, headers=headers)
     assert created.status_code == 201, created.text
     conv = created.json()

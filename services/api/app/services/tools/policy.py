@@ -83,6 +83,9 @@ class Profile:
     label: str
     base: str
     rules: dict[str, Decision] = field(default_factory=dict)
+    # Tools run without asking where the profile would ask (chat mode's web search),
+    # with the reason shown. A tool the profile denies stays denied.
+    auto_allow: dict[str, str] = field(default_factory=dict)
 
     def decide(self, tool_name: str, risk: Risk) -> Decision:
         if tool_name in self.rules:
@@ -197,6 +200,8 @@ def decide(
         # Acts in the user's name outside Celius (sends an email): never allowed by a
         # profile or a grant, only by the user, each time (ADR C-11).
         return Verdict("ask", "policy", "Asks every time: it acts in your name")
+    if decision == "ask" and tool_name in profile.auto_allow:
+        return Verdict("allow", "mode", profile.auto_allow[tool_name])
     if decision == "ask" and tool_name in grants:
         return Verdict("allow", "grant", "Allowed for this conversation")
     if decision == "ask" and ALL_TOOLS in grants:

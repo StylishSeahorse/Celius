@@ -177,6 +177,7 @@ def conversation_summary(conversation: Conversation) -> ConversationSummary:
         memory_enabled=conversation.memory_enabled,
         reasoning=conversation.reasoning,
         tool_profile=conversation.tool_profile,
+        mode=conversation.mode,
         active_branch_id=conversation.active_branch_id,
         version=conversation.version,
         archived=conversation.archived_at is not None,
@@ -251,6 +252,7 @@ async def create_conversation(
         model_override=data.model_override,
         reasoning=data.reasoning,
         tool_profile=data.tool_profile,
+        mode=data.mode,
         memory_enabled=data.memory_enabled,
         version=1,
     )
@@ -282,6 +284,18 @@ async def update_conversation(
             previous=conversation.tool_profile,
             profile=fields["tool_profile"],
         )
+    if fields.get("mode") is None:
+        fields.pop("mode", None)
+    elif fields["mode"] == "chat" and conversation.mode != "chat":
+        # A chat on a machine works there: it can't become a plain chat while it does.
+        from app.services.remote.sessions import open_session_for
+
+        if await open_session_for(db, conversation.id) is not None:
+            raise AppError(
+                409,
+                "remote_session_open",
+                "This chat works on a machine. End its session there before making it a chat.",
+            )
     moved = "project_id" in fields and fields["project_id"] != conversation.project_id
     memory_off = fields.get("memory_enabled") is False and conversation.memory_enabled
     for key, value in fields.items():

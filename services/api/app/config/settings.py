@@ -152,7 +152,12 @@ class Settings(BaseSettings):
     # ...or share enough of its words (keyword score, 0..1). Measure with
     # devtools/memory_eval.py before changing either.
     memory_min_keyword_score: float = Field(default=0.2, ge=0, le=1)
-    memory_recall_chunks: int = Field(default=4, ge=0, le=20)
+    # Excerpts of other chats given to a chat: at most this many, and only those close in
+    # meaning (embeddings: at least MEMORY_RECALL_MIN_SIMILARITY; this is stricter than for
+    # memories, since an excerpt is long and costs more of the prompt when it's off-topic).
+    memory_recall_chats: bool = True
+    memory_recall_chunks: int = Field(default=2, ge=0, le=20)
+    memory_recall_min_similarity: float = Field(default=0.55, ge=0, le=1)
     memory_context_share: float = Field(default=0.15, ge=0, le=0.5)
     memory_extraction_max_per_turn: int = Field(default=2, ge=0, le=10)
     # Hybrid ranking (ADR-C03): weights of the four signals. They needn't sum to 1; the

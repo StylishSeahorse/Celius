@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { api, isNetworkError, type RemoteTarget } from "../../lib/api";
+import { api, isNetworkError, type ChatMode, type RemoteTarget } from "../../lib/api";
 import type { ConversationSummary, Me, ModelList, Project, StorageUsage, SyncChange } from "../../lib/types";
 import { cache } from "../../offline/db";
 import { outbox } from "../../offline/outbox";
@@ -50,6 +50,7 @@ export function Workspace({ me, onLogout }: { me: Me; onLogout: () => void }) {
   const [draftModel, setDraftModel] = useState<string | null>(null);
   const [draftReasoning, setDraftReasoning] = useState<boolean | null>(null);
   const [draftToolProfile, setDraftToolProfile] = useState<string | null>(null);
+  const [draftMode, setDraftMode] = useState<ChatMode>("chat");
   const [draftMemory, setDraftMemory] = useState(true);
   const [draftRemote, setDraftRemote] = useState<RemoteTarget | null>(null);
   // "#/devices?code=…": the link a device shows when it signs in.
@@ -220,6 +221,7 @@ export function Workspace({ me, onLogout }: { me: Me; onLogout: () => void }) {
       projectId,
       reasoning: draftReasoning,
       toolProfile: draftToolProfile,
+      mode: draftMode,
       memoryEnabled: draftMemory,
       remote: draftRemote,
     },
@@ -375,6 +377,8 @@ export function Workspace({ me, onLogout }: { me: Me; onLogout: () => void }) {
         onDraftReasoning={setDraftReasoning}
         draftToolProfile={draftToolProfile}
         onDraftToolProfile={setDraftToolProfile}
+        draftMode={draftMode}
+        onDraftMode={setDraftMode}
         draftMemory={draftMemory}
         onDraftMemory={setDraftMemory}
         draftRemote={draftRemote}

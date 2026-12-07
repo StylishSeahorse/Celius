@@ -34,6 +34,69 @@ export function toolLabel(name: string): string {
   return name.replace(/_/g, " ");
 }
 
+const firstLine = (text: string, limit = 80) => {
+  const line = text.trim().split("\n")[0] ?? "";
+  return line.length > limit ? `${line.slice(0, limit - 1)}…` : line;
+};
+
+const str = (value: unknown) => (typeof value === "string" ? value : "");
+
+/**
+ * A tool call as one line, the way a person would say it: "Searched the web" with the
+ * query, "Read teamviewer.com", "Ran a command" with the command. `active` is the
+ * wording while it runs ("Searching the web").
+ */
+export function describeCall(call: Pick<ToolCall, "tool_name" | "arguments" | "result" | "status">): {
+  icon: string;
+  done: string;
+  active: string;
+  detail: string;
+} {
+  const args = (call.arguments ?? {}) as Record<string, unknown>;
+  const result = (call.result ?? {}) as Record<string, unknown>;
+  switch (call.tool_name) {
+    case "web_search": {
+      const n = Array.isArray(result.results) ? result.results.length : null;
+      return {
+        icon: "🔎",
+        done: "Searched the web",
+        active: "Searching the web",
+        detail: [str(args.query), n === null ? "" : `${n} ${n === 1 ? "result" : "results"}`].filter(Boolean).join(" · "),
+      };
+    }
+    case "web_fetch": {
+      const url = str(result.url) || str(args.url);
+      return { icon: "🌐", done: "Read", active: "Reading", detail: str(result.title) || hostOf(url) || url };
+    }
+    case "read_file":
+      return { icon: "📄", done: "Read", active: "Reading", detail: str(args.path) };
+    case "write_file":
+      return { icon: "✏️", done: "Wrote", active: "Writing", detail: str(args.path) };
+    case "list_files":
+      return { icon: "📁", done: "Listed files", active: "Listing files", detail: str(args.path) || "workspace" };
+    case "run_python":
+      return { icon: "▶", done: "Ran Python", active: "Running Python", detail: firstLine(str(args.code)) };
+    case "run_shell":
+      return { icon: "▶", done: "Ran a command", active: "Running a command", detail: firstLine(str(args.command)) };
+    case "git":
+      return {
+        icon: "⎇",
+        done: "Ran git",
+        active: "Running git",
+        detail: Array.isArray(args.args) ? `git ${(args.args as string[]).join(" ")}` : "",
+      };
+    case "remember":
+      return { icon: "🧠", done: "Saved to memory", active: "Saving to memory", detail: firstLine(str(args.fact)) };
+    case "search_memory":
+      return { icon: "🧠", done: "Searched memory", active: "Searching memory", detail: str(args.query) };
+    default: {
+      const label = toolLabel(call.tool_name);
+      const name = label.charAt(0).toUpperCase() + label.slice(1);
+      return { icon: "🛠", done: name, active: name, detail: "" };
+    }
+  }
+}
+
 /** The argument that matters most, shown as code (the snippet or command to run). */
 function mainCode(call: ToolCall): { label: string; code: string } | null {
   const args = call.arguments as Record<string, unknown>;
@@ -98,6 +161,8 @@ export function ToolCallCard({
     }
   }
 
+  const said = describeCall(call);
+  const finished = ["completed", "failed", "refused", "denied", "expired", "cancelled", "interrupted"].includes(call.status);
   const tone = pending
     ? "border-amber-400/70 bg-amber-50/60 dark:bg-amber-950/20"
     : call.is_error
@@ -111,14 +176,19 @@ export function ToolCallCard({
         aria-expanded={open}
         className="flex w-full items-center gap-2 px-3 py-2 text-left"
       >
-        <span aria-hidden="true">{call.status === "running" ? "⏳" : "🛠"}</span>
-        <span className="font-medium capitalize">{toolLabel(call.tool_name)}</span>
-        <span className="text-xs text-muted">{RISK_LABEL[call.risk] ?? call.risk}</span>
-        <span className="flex-1" />
-        <span className={`text-xs ${pending ? "font-medium text-amber-700 dark:text-amber-400" : "text-muted"}`}>
-          {STATUS_LABEL[call.status] ?? call.status}
-          {call.duration_ms != null && call.status === "completed" ? ` · ${(call.duration_ms / 1000).toFixed(1)}s` : ""}
+        <span aria-hidden="true" className="w-4 shrink-0 text-center">
+          {call.status === "running" ? "⏳" : said.icon}
         </span>
+        <span className="shrink-0 font-medium">{finished ? said.done : said.active}</span>
+        {said.detail && <span className="min-w-0 truncate text-muted">{said.detail}</span>}
+        {pending && <span className="shrink-0 text-xs text-muted">({RISK_LABEL[call.risk] ?? call.risk})</span>}
+        <span className="flex-1" />
+        {/* Done needs no label; anything else (running, needs approval, failed) does. */}
+        {call.status !== "completed" && (
+          <span className={`shrink-0 text-xs ${pending ? "font-medium text-amber-700 dark:text-amber-400" : "text-muted"}`}>
+            {STATUS_LABEL[call.status] ?? call.status}
+          </span>
+        )}
       </button>
       {open && (
         <div className="space-y-2 border-t border-line/70 px-3 py-2">
@@ -177,6 +247,11 @@ export function ToolCallCard({
               </div>
               {error && <p role="alert" className="text-xs text-red-600 dark:text-red-400">{error}</p>}
             </div>
+          )}
+          {call.duration_ms != null && call.status === "completed" && (
+            <p className="text-xs text-muted">
+              {toolLabel(call.tool_name)} · {(call.duration_ms / 1000).toFixed(1)}s
+            </p>
           )}
           {!pending &&
             call.decision_reason &&

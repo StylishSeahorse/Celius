@@ -1,12 +1,14 @@
 import uuid
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field, model_validator
 
 from app.models import MessageRole, MessageStatus, RunStatus
 from app.schemas.remote import RemoteSessionSummary
 from app.schemas.tools import ToolCallOut
+
+ConversationMode = Literal["chat", "code"]
 
 
 class ConversationCreate(BaseModel):
@@ -19,6 +21,9 @@ class ConversationCreate(BaseModel):
     reasoning: bool | None = None
     # Tool profile (built-in name or "custom:<id>"); None = the user's default.
     tool_profile: str | None = Field(default=None, max_length=80)
+    # "chat" (web, memory, assistant tools) or "code" (also the workspace, sandbox and
+    # machines). See models.Conversation.mode.
+    mode: ConversationMode = "chat"
     # False: an "incognito" chat, neither remembered nor given memory.
     memory_enabled: bool = True
 
@@ -30,6 +35,7 @@ class ConversationUpdate(BaseModel):
     memory_enabled: bool | None = None
     reasoning: bool | None = None
     tool_profile: str | None = Field(default=None, max_length=80)
+    mode: ConversationMode | None = None
     archived: bool | None = None
     expected_version: int | None = None
 
@@ -42,6 +48,7 @@ class ConversationSummary(BaseModel):
     memory_enabled: bool
     reasoning: bool | None
     tool_profile: str | None = None
+    mode: ConversationMode = "chat"
     active_branch_id: uuid.UUID | None
     version: int
     archived: bool

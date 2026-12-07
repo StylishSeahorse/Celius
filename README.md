@@ -86,6 +86,20 @@ real hardware: see [Not yet verified](#not-yet-verified).
   chats and memories stay private
 
 ### Tools
+Every chat is a **Chat** or a **Code** chat (switch at the top of the chat):
+
+- **Chat** (new chats): answers, and searches the web and reads pages when it helps,
+  without asking. It also has memory, your tasks, calendar, email and MCP tools, and can
+  read the files you attach. A page it wasn't given (no search returned it, you didn't
+  send it) is opened only after you approve: a made-up address can carry what the chat
+  contains to whoever runs the site
+- **Code**: also works on files, runs Python and commands, and uses Git, in the Celius
+  sandbox or on one of your machines (Celius Remote). The tool permissions below decide
+  what asks first. A chat on a machine stays Code until its session there ends
+
+Earlier tool use is given back to the model as its own tool calls and results (shortened),
+never as text in its replies, which small models learned to copy into their answers.
+
 The model can call tools in the conversation's private workspace:
 
 | Tool | What it does |
@@ -131,8 +145,11 @@ The model can call tools in the conversation's private workspace:
   reject them in a review queue (or switch review off)
 - A memory is given to a chat only when it is relevant to your message. Mark a few as
   **Always use** (your name, how you like answers) to give them to every chat
-- Recall of excerpts from your earlier chats, within the same project
-- Each reply shows which memories and chats it used
+- Recall of excerpts from your earlier chats, within the same project, only when they are
+  clearly about the same thing (close in meaning *and* sharing a word with your message,
+  or very close; at most `MEMORY_RECALL_CHUNKS`, 2). Can be turned off in Memory settings
+- Each reply can show which memories and chats it used ("Show what a reply used" in
+  Memory settings; off by default)
 - Off switches per person, per project and per chat (incognito, from the first message)
 - Delete a memory, a chat's memories or everything, at once
 - Embeddings (pgvector) when an embedding server is configured; word matching otherwise
@@ -357,6 +374,7 @@ explanation. The ones you are most likely to change:
 | `MAX_USER_STORAGE_BYTES` | 10 GB | Default storage per person (administrators can set each person's) |
 | `EMBEDDING_BASE_URL`, `EMBEDDING_MODEL` | empty | Embeddings for memory and recall (word matching without) |
 | `MEMORY_PROMPT_MAX_ITEMS`, `MEMORY_MIN_SIMILARITY` | 8, 0.55 | How many relevant memories, and how close they must be |
+| `MEMORY_RECALL_CHUNKS`, `MEMORY_RECALL_MIN_SIMILARITY`, `MEMORY_RECALL_CHATS` | 2, 0.55, true | Excerpts of earlier chats per reply, how close they must be (with a shared word; 0.2 more without one), and the default for recall |
 | `BACKUP_PASSPHRASE`, `BACKUP_OFFSITE_TARGET` | | Backup encryption and the off-site copy (rsync or rclone) |
 | `ALERT_WEBHOOK_URL` | empty | Where alerts go: Home Assistant, an ntfy topic (`ALERT_WEBHOOK_FORMAT=ntfy`) or anything that accepts JSON |
 | `PUSH_ENABLED` | true | Web Push notifications (needs HTTPS) |

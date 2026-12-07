@@ -23,6 +23,7 @@ export interface OutboxItem {
     project_id: string | null;
     reasoning?: boolean | null;
     tool_profile?: string | null;
+    mode?: "chat" | "code";
     memory_enabled?: boolean;
     /** Run it on a registered machine (Celius Remote) instead of the sandbox. */
     remote?: { agent_id: string; working_directory: string } | null;

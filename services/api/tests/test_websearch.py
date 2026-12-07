@@ -186,13 +186,17 @@ async def test_without_a_key_the_tool_is_not_offered(
     assert "EXA_API_KEY" in listed["web_search"]["unavailable_reason"]
 
 
-async def test_a_search_in_a_chat_asks_first_then_runs(
+async def test_a_search_in_a_code_chat_asks_first_then_runs(
     client, auth_headers, sessionmaker, gateway, settings, fake, exa
 ):
+    # Code chats follow the profile (Standard asks before using the web); Chat chats
+    # search without asking (test_chat_mode.py).
     fake.turns = [[{"name": "web_search", "arguments": {"query": "postgres 17"}}], "Done."]
     conv = (
         await client.post(
-            "/api/v1/conversations", json={"tool_profile": "standard"}, headers=auth_headers
+            "/api/v1/conversations",
+            json={"tool_profile": "standard", "mode": "code"},
+            headers=auth_headers,
         )
     ).json()
     await client.post(

@@ -1,10 +1,11 @@
 import { expect, test } from "@playwright/test";
 
-import { chat, lastReply, login, newChat, send } from "./helpers";
+import { chat, codeChat, lastReply, login, newChat, send } from "./helpers";
 
 test.beforeEach(async ({ page }) => {
   await login(page);
   await newChat(page);
+  await codeChat(page);
 });
 
 test("a task's plan shows under the chat, pauses when a reply fails, and resumes", async ({ page }) => {

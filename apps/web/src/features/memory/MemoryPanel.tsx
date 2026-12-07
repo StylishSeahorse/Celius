@@ -414,11 +414,12 @@ function Settings({
 }) {
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
-  const save = (body: Partial<Pick<MemorySettings, "enabled" | "auto_extract" | "require_review">>) =>
+  type Flag = "enabled" | "auto_extract" | "require_review" | "recall_chats" | "show_usage";
+  const save = (body: Partial<Pick<MemorySettings, Flag>>) =>
     void api.updateMemorySettings(body).then(onSaved, (err) => setError(message(err)));
-  const toggle = (key: "enabled" | "auto_extract" | "require_review", label: string, help: string) => (
+  const toggle = (key: Flag, label: string, help: string) => (
     <label className="flex items-start gap-2">
-      <input type="checkbox" className="mt-1" checked={settings[key]} onChange={(e) => save({ [key]: e.target.checked })} />
+      <input type="checkbox" className="mt-1" checked={Boolean(settings[key])} onChange={(e) => save({ [key]: e.target.checked })} />
       <span>
         {label}
         <span className="block text-xs text-muted">{help}</span>
@@ -431,6 +432,8 @@ function Settings({
       {toggle("enabled", "Use memory", "Celius remembers what you approve and recalls your earlier chats. Off: nothing is remembered or used.")}
       {toggle("auto_extract", "Suggest things to remember", "After each reply the model looks for lasting facts about you (uses some model time).")}
       {toggle("require_review", "Ask me before remembering", "Suggestions wait in To review until you approve them.")}
+      {toggle("recall_chats", "Recall earlier chats", "Give a reply excerpts of your other chats when they're clearly about the same thing. Off: only what you chose to remember is used.")}
+      {toggle("show_usage", "Show what a reply used", "Under each reply, list the memories and earlier chats it was given.")}
       <fieldset className="space-y-1">
         <legend className="text-sm">What suggestions may cover</legend>
         {CATEGORIES.map(([key, label, help]) => {

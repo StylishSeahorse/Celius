@@ -3515,6 +3515,12 @@ export interface components {
              * @default true
              */
             memory_enabled: boolean;
+            /**
+             * Mode
+             * @default chat
+             * @enum {string}
+             */
+            mode: "chat" | "code";
             /** Model Override */
             model_override?: string | null;
             /** Project Id */
@@ -3547,6 +3553,12 @@ export interface components {
             memory_enabled: boolean;
             /** Messages */
             messages: components["schemas"]["MessageOut"][];
+            /**
+             * Mode
+             * @default chat
+             * @enum {string}
+             */
+            mode: "chat" | "code";
             /** Model Override */
             model_override: string | null;
             /** Project Id */
@@ -3605,6 +3617,12 @@ export interface components {
             id: string;
             /** Memory Enabled */
             memory_enabled: boolean;
+            /**
+             * Mode
+             * @default chat
+             * @enum {string}
+             */
+            mode: "chat" | "code";
             /** Model Override */
             model_override: string | null;
             /** Project Id */
@@ -3632,6 +3650,8 @@ export interface components {
             expected_version?: number | null;
             /** Memory Enabled */
             memory_enabled?: boolean | null;
+            /** Mode */
+            mode?: ("chat" | "code") | null;
             /** Model Override */
             model_override?: string | null;
             /** Project Id */
@@ -4449,8 +4469,18 @@ export interface components {
             enabled: boolean;
             /** Extract Categories */
             extract_categories?: ("user" | "semantic" | "episodic" | "procedural")[];
+            /**
+             * Recall Chats
+             * @default true
+             */
+            recall_chats: boolean;
             /** Require Review */
             require_review: boolean;
+            /**
+             * Show Usage
+             * @default false
+             */
+            show_usage: boolean;
         };
         /** MemorySettingsUpdate */
         MemorySettingsUpdate: {
@@ -4460,8 +4490,12 @@ export interface components {
             enabled?: boolean | null;
             /** Extract Categories */
             extract_categories?: ("user" | "semantic" | "episodic" | "procedural")[] | null;
+            /** Recall Chats */
+            recall_chats?: boolean | null;
             /** Require Review */
             require_review?: boolean | null;
+            /** Show Usage */
+            show_usage?: boolean | null;
         };
         /**
          * MemoryStatus

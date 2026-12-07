@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { api } from "../../lib/api";
 import type { ModelList, StoredFile } from "../../lib/types";
 import { outbox } from "../../offline/outbox";
-import type { RemoteTarget } from "../../lib/api";
+import type { ChatMode, RemoteTarget } from "../../lib/api";
 import { RemoteSessionBar } from "../remote/RemoteSessionBar";
 import { TargetPicker } from "../remote/TargetPicker";
 import { ToolProfilePicker } from "../tools/ToolProfilePicker";
@@ -25,6 +25,8 @@ interface Props {
   onDraftReasoning: (value: boolean | null) => void;
   draftToolProfile: string | null;
   onDraftToolProfile: (value: string | null) => void;
+  draftMode: ChatMode;
+  onDraftMode: (value: ChatMode) => void;
   draftMemory: boolean;
   onDraftMemory: (value: boolean) => void;
   draftRemote: RemoteTarget | null;
@@ -67,6 +69,10 @@ export function ChatView(props: Props) {
   const model =
     models?.models.find((m) => m.id === modelId) ?? (models?.models.length === 1 ? models.models[0] : undefined);
   const reasoning = detail && savedOnServer ? detail.reasoning : props.draftReasoning;
+  const mode: ChatMode = detail && savedOnServer ? (detail.mode ?? "chat") : props.draftMode;
+  const onMachine = savedOnServer
+    ? Boolean(detail!.remote && !["failed", "terminated"].includes(detail!.remote.status))
+    : Boolean(props.draftRemote);
 
   return (
     <main aria-label="Chat" className="flex h-full min-w-0 flex-1 flex-col">
@@ -88,16 +94,31 @@ export function ChatView(props: Props) {
         </div>
         {/* On phones the pickers get their own row, so the title keeps its space. */}
         <div className="flex min-w-0 flex-wrap items-center gap-2 max-sm:order-last max-sm:w-full">
-          {!savedOnServer && (
+          <ModeSwitch
+            value={mode}
+            // A chat working on a machine stays a Code chat until its session there ends.
+            lockedToCode={onMachine}
+            disabled={savedOnServer && !online}
+            onChange={(next) => {
+              if (savedOnServer) void save({ mode: next });
+              else {
+                props.onDraftMode(next);
+                if (next === "chat") props.onDraftRemote(null);
+              }
+            }}
+          />
+          {mode === "code" && !savedOnServer && (
             <TargetPicker value={props.draftRemote} onChange={props.onDraftRemote} disabled={!online} />
           )}
-          <ToolProfilePicker
-            value={detail && savedOnServer ? (detail.tool_profile ?? null) : props.draftToolProfile}
-            disabled={savedOnServer && !online}
-            onChange={(profile) =>
-              savedOnServer ? void save({ tool_profile: profile }) : props.onDraftToolProfile(profile)
-            }
-          />
+          {mode === "code" && (
+            <ToolProfilePicker
+              value={detail && savedOnServer ? (detail.tool_profile ?? null) : props.draftToolProfile}
+              disabled={savedOnServer && !online}
+              onChange={(profile) =>
+                savedOnServer ? void save({ tool_profile: profile }) : props.onDraftToolProfile(profile)
+              }
+            />
+          )}
           <MemoryToggle
             on={detail && savedOnServer ? detail.memory_enabled : props.draftMemory}
             confirmOff={savedOnServer}
@@ -462,5 +483,54 @@ function ModelPicker({
         </option>
       ))}
     </select>
+  );
+}
+
+/**
+ * Chat: answers, searching the web when it helps (without asking). Code: works on files,
+ * runs code and commands in the sandbox or on one of your machines, asking first as the
+ * tool permissions say.
+ */
+function ModeSwitch({
+  value,
+  lockedToCode,
+  disabled,
+  onChange,
+}: {
+  value: ChatMode;
+  lockedToCode: boolean;
+  disabled?: boolean;
+  onChange: (mode: ChatMode) => void;
+}) {
+  const options: { key: ChatMode; label: string; help: string }[] = [
+    { key: "chat", label: "Chat", help: "Answers and searches the web when it helps. No files or code." },
+    {
+      key: "code",
+      label: "Code",
+      help: "Works on files and runs code in the sandbox or on one of your machines, asking first as the tool permissions say.",
+    },
+  ];
+  return (
+    <div role="radiogroup" aria-label="Chat or code" className="flex shrink-0 rounded-md border border-line p-0.5 text-sm">
+      {options.map((o) => {
+        const active = value === o.key;
+        const locked = lockedToCode && o.key === "chat";
+        return (
+          <button
+            key={o.key}
+            role="radio"
+            aria-checked={active}
+            disabled={disabled || locked || active}
+            title={locked ? "This chat works on a machine. End its session there first." : o.help}
+            onClick={() => onChange(o.key)}
+            className={`rounded px-2.5 py-0.5 ${
+              active ? "bg-panel font-medium text-ink" : "text-muted hover:text-ink disabled:hover:text-muted"
+            } disabled:cursor-default`}
+          >
+            {o.label}
+          </button>
+        );
+      })}
+    </div>
   );
 }

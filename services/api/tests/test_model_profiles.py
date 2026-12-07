@@ -26,6 +26,7 @@ def model_handler(fake):
 
 
 async def chat(client, headers, text, sessionmaker, gateway, settings, **conversation) -> dict:
+    conversation.setdefault("mode", "code")  # every tool: a Code chat
     created = await client.post("/api/v1/conversations", json=conversation, headers=headers)
     conv = created.json()
     sent = await client.post(

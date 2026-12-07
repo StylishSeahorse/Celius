@@ -301,7 +301,11 @@ async def test_allowed_tool_profiles(client, auth_headers, sessionmaker, setting
         f"/api/v1/admin/users/{sam_id}", json={"allowed_tool_profiles": None}, headers=auth_headers
     )
     conv = (
-        await client.post("/api/v1/conversations", json={"tool_profile": "developer"}, headers=sam)
+        await client.post(
+            "/api/v1/conversations",
+            json={"tool_profile": "developer", "mode": "code"},
+            headers=sam,
+        )
     ).json()
     await client.patch(
         f"/api/v1/admin/users/{sam_id}",

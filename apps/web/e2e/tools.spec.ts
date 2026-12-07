@@ -1,10 +1,11 @@
 import { expect, test } from "@playwright/test";
 
-import { cancelActiveRun, chat, lastReply, login, newChat, openSidebar, send } from "./helpers";
+import { cancelActiveRun, chat, codeChat, lastReply, login, newChat, openSidebar, send } from "./helpers";
 
 test.beforeEach(async ({ page }) => {
   await login(page);
   await newChat(page);
+  await codeChat(page);
 });
 
 test.afterEach(async ({ page }) => {
@@ -52,6 +53,7 @@ test("auto-review approves what the request asks for and leaves the rest", async
 
     // A new chat: the reviewer reads the user's last few messages.
     await newChat(page);
+    await codeChat(page);
     await page.getByLabel("Tool permissions").selectOption("standard");
     await send(page, "[tool:write] save it");
     const second = chat(page).getByTestId("tool-call");
@@ -148,4 +150,15 @@ test("the default profile is named in the picker", async ({ page }) => {
   await expect(page.getByLabel("Tool permissions").locator("option").first()).toHaveText(
     /Tools: default \(.+\)/,
   );
+});
+
+test("a new chat is a Chat: no files or code, and the tool permissions are only for Code", async ({ page }) => {
+  await newChat(page);
+  await expect(page.getByRole("radio", { name: "Chat" })).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByLabel("Tool permissions")).toHaveCount(0);
+  await send(page, "[tool:write] save a greeting");
+  const card = chat(page).getByTestId("tool-call");
+  await expect(card).toHaveAttribute("data-status", "refused");
+  await codeChat(page);
+  await expect(page.getByLabel("Tool permissions")).toBeVisible();
 });

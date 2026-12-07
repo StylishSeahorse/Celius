@@ -39,6 +39,7 @@ interface Options {
     projectId: string | null;
     reasoning: boolean | null;
     toolProfile: string | null;
+    mode?: "chat" | "code";
     memoryEnabled: boolean;
     /** Celius Remote: run the new chat on this machine instead of the sandbox. */
     remote?: RemoteTarget | null;
@@ -70,6 +71,7 @@ function placeholder(id: string, draft: Options["draft"], title: string): Conver
     memory_enabled: draft.memoryEnabled,
     reasoning: draft.reasoning,
     tool_profile: draft.toolProfile,
+    mode: draft.remote ? "code" : (draft.mode ?? "chat"),
     active_branch_id: null,
     version: 0,
     archived: false,
@@ -245,6 +247,7 @@ export function useChat({ conversationId, draft, onConversationCreated, onChange
                 projectId: created.project_id,
                 reasoning: created.reasoning ?? null,
                 toolProfile: created.tool_profile ?? null,
+                mode: created.mode,
                 memoryEnabled: created.memory_enabled ?? true,
               },
               queuedCreate.content.slice(0, 80) || queuedCreate.attachments?.[0]?.filename || "New chat",
@@ -279,6 +282,7 @@ export function useChat({ conversationId, draft, onConversationCreated, onChange
           project_id: draft.projectId,
           reasoning: draft.reasoning,
           tool_profile: draft.toolProfile,
+          mode: draft.remote ? "code" : (draft.mode ?? "chat"),
           memory_enabled: draft.memoryEnabled,
           ...(draft.remote ? { remote: draft.remote } : {}),
         };

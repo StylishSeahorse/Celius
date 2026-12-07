@@ -94,10 +94,14 @@ async def test_proposals_wait_for_review_and_are_never_used_before(
     conv = await chat(client, auth_headers, "What time format?", sessionmaker, gateway, settings)
     assert "<memories>\n- The user prefers metric units and 24-hour time." in system_prompt(fake)
 
-    reply = (await client.get(f"/api/v1/conversations/{conv['id']}", headers=auth_headers)).json()[
-        "messages"
-    ][-1]
-    used = [p for p in reply["parts"] if p["type"] == "memory"][0]["data"]
+    async def reply_parts():
+        detail = await client.get(f"/api/v1/conversations/{conv['id']}", headers=auth_headers)
+        return detail.json()["messages"][-1]["parts"]
+
+    # What a reply was given is kept, but shown only when the user asks to see it.
+    assert [p for p in await reply_parts() if p["type"] == "memory"] == []
+    await client.put("/api/v1/memory/settings", json={"show_usage": True}, headers=auth_headers)
+    used = [p for p in await reply_parts() if p["type"] == "memory"][0]["data"]
     assert used["memories"][0]["content"].startswith("The user prefers metric")
 
 
@@ -535,3 +539,35 @@ async def test_trivial_messages_are_not_mined_for_memories(
     fake.memory_reply = '{"memories": ["The user says thanks a lot."]}'
     await chat(client, auth_headers, "thanks!", sessionmaker, gateway, settings)
     assert fake.extraction_requests == []
+
+
+async def test_recall_of_earlier_chats_can_be_turned_off(
+    client, auth_headers, sessionmaker, gateway, settings, fake
+):
+    fake.reply = "Pack the bluebird kayak paddles."
+    await chat(
+        client, auth_headers, "Planning a bluebird kayak trip", sessionmaker, gateway, settings
+    )
+    await client.put("/api/v1/memory/settings", json={"recall_chats": False}, headers=auth_headers)
+    shown = (await client.get("/api/v1/memory/settings", headers=auth_headers)).json()
+    assert shown["recall_chats"] is False and shown["show_usage"] is False
+    fake.reply = "ok"
+    await chat(
+        client, auth_headers, "What about the bluebird kayak?", sessionmaker, gateway, settings
+    )
+    assert "<recalled" not in system_prompt(fake)
+
+
+def test_recall_needs_closeness_in_meaning_and_a_shared_word(settings):
+    from app.services.memory.retrieval import recall_relevant
+
+    floor = settings.memory_recall_min_similarity
+    # Unrelated texts often score 0.5+ with embeddings: no longer enough on its own.
+    assert not recall_relevant(0.4, None, 0.55, 0.0, settings)
+    assert not recall_relevant(0.5, None, floor, 0.0, settings)
+    assert recall_relevant(0.5, None, floor, 0.1, settings)
+    assert recall_relevant(0.6, None, floor + 0.2, 0.0, settings)
+    assert recall_relevant(0.55, None, 0.4, 0.8, settings)  # most of the words in common
+    # Without embeddings the keyword score decides.
+    assert recall_relevant(0.4, None, None, 0.4, settings)
+    assert not recall_relevant(0.2, None, None, 0.2, settings)

@@ -47,7 +47,7 @@ from app.models import (
 from app.services.memory.embeddings import Embedder, cosine
 from app.services.memory.entities import entity_key
 from app.services.memory.ranking import Signals, Weights, combine, recency
-from app.services.memory.store import memory_active_for
+from app.services.memory.store import memory_active_for, user_prefs
 
 _WORD = re.compile(r"[\w']+")
 STOPWORDS = {
@@ -98,6 +98,12 @@ STOPWORDS = {
 }
 CANDIDATES = 300
 MIN_RECALL_SCORE = 0.35
+# An excerpt this much above MEMORY_RECALL_MIN_SIMILARITY is recalled without a shared word.
+RECALL_SURE_MARGIN = 0.2
+# A share of the message's words (length-damped, keyword_score) that is relevant by itself.
+RECALL_STRONG_KEYWORD = 0.5
+# Excerpts much weaker than the best one are left out: one good match beats three vague.
+RECALL_RELATIVE_SCORE = 0.85
 MIN_KEYWORD_SCORE = 0.2  # e.g. one of the message's two key words, in a short memory
 ALWAYS_MAX = 10
 EXCERPT_CHARS = 1500
@@ -349,7 +355,11 @@ async def retrieve(
     memories = [*always, *relevant]
 
     recalled: list[Recalled] = []
-    if settings.memory_recall_chunks and (query_terms or vector is not None):
+    if (
+        settings.memory_recall_chunks
+        and (query_terms or vector is not None)
+        and (await user_prefs(db, conversation.owner_id, settings)).recall_chats
+    ):
         chunk_scope = [
             MemoryChunk.owner_id == conversation.owner_id,
             MemoryChunk.conversation_id != conversation.id,
@@ -381,9 +391,13 @@ async def retrieve(
         )
         titles: dict[uuid.UUID, str] = {}
         seen_conversations: dict[uuid.UUID, int] = {}
+        ranked = [row for row in ranked if recall_relevant(*row, settings)]
+        best = ranked[0][0] if ranked else 0.0
         for score, chunk, *_ in ranked:
-            if score < MIN_RECALL_SCORE or len(recalled) >= settings.memory_recall_chunks:
-                continue
+            if score < best * RECALL_RELATIVE_SCORE:
+                break
+            if len(recalled) >= settings.memory_recall_chunks:
+                break
             if seen_conversations.get(chunk.conversation_id, 0) >= 2:
                 continue  # spread recall over several chats
             seen_conversations[chunk.conversation_id] = (
@@ -414,6 +428,23 @@ async def retrieve(
             .values(last_used_at=utcnow(), use_count=Memory.use_count + 1)
         )
     return Retrieved(memories=list(memories), recalled=recalled)
+
+
+def recall_relevant(
+    score: float, chunk: object, semantic: float | None, keyword: float, settings: Settings
+) -> bool:
+    """Whether an excerpt of another chat is about what the user asked.
+
+    Embedding similarity between unrelated texts is often 0.5 or more, which the hybrid
+    score alone let through ("what model are you" recalled chats about chickens). With an
+    embedding, an excerpt must be close in meaning and share a word with the message, be
+    very close, or share most of its words; without one, the keyword score decides."""
+    if score < MIN_RECALL_SCORE:
+        return False
+    if semantic is None or keyword >= RECALL_STRONG_KEYWORD:
+        return True
+    floor = settings.memory_recall_min_similarity
+    return semantic >= floor + RECALL_SURE_MARGIN or (semantic >= floor and keyword > 0)
 
 
 MEMORY_NOTE = (

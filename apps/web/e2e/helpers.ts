@@ -25,6 +25,12 @@ export async function newChat(page: Page) {
   await sidebar.getByRole("button", { name: /^\+ New chat/ }).click();
 }
 
+/** New chats are Chat chats (web and memory); files, code and plans need Code. */
+export async function codeChat(page: Page) {
+  await page.getByRole("radio", { name: "Code" }).click();
+  await expect(page.getByRole("radio", { name: "Code" })).toHaveAttribute("aria-checked", "true");
+}
+
 export async function send(page: Page, text: string) {
   await page.getByLabel("Message").fill(text);
   await page.getByLabel("Message").press("Enter");

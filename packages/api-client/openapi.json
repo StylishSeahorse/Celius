@@ -1597,6 +1597,15 @@
             "title": "Memory Enabled",
             "type": "boolean"
           },
+          "mode": {
+            "default": "chat",
+            "enum": [
+              "chat",
+              "code"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
           "model_override": {
             "anyOf": [
               {
@@ -1708,6 +1717,15 @@
             },
             "title": "Messages",
             "type": "array"
+          },
+          "mode": {
+            "default": "chat",
+            "enum": [
+              "chat",
+              "code"
+            ],
+            "title": "Mode",
+            "type": "string"
           },
           "model_override": {
             "anyOf": [
@@ -1892,6 +1910,15 @@
             "title": "Memory Enabled",
             "type": "boolean"
           },
+          "mode": {
+            "default": "chat",
+            "enum": [
+              "chat",
+              "code"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
           "model_override": {
             "anyOf": [
               {
@@ -2018,6 +2045,21 @@
               }
             ],
             "title": "Memory Enabled"
+          },
+          "mode": {
+            "anyOf": [
+              {
+                "enum": [
+                  "chat",
+                  "code"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mode"
           },
           "model_override": {
             "anyOf": [
@@ -4385,8 +4427,18 @@
             "title": "Extract Categories",
             "type": "array"
           },
+          "recall_chats": {
+            "default": true,
+            "title": "Recall Chats",
+            "type": "boolean"
+          },
           "require_review": {
             "title": "Require Review",
+            "type": "boolean"
+          },
+          "show_usage": {
+            "default": false,
+            "title": "Show Usage",
             "type": "boolean"
           }
         },
@@ -4443,6 +4495,17 @@
             ],
             "title": "Extract Categories"
           },
+          "recall_chats": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recall Chats"
+          },
           "require_review": {
             "anyOf": [
               {
@@ -4453,6 +4516,17 @@
               }
             ],
             "title": "Require Review"
+          },
+          "show_usage": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Show Usage"
           }
         },
         "title": "MemorySettingsUpdate",

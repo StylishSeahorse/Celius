@@ -28,6 +28,40 @@ from app.services.tools.policy import (
 from app.services.tools.registry import BUILTIN, ToolSpec
 
 MEMORY_TOOLS = ("remember", "search_memory")
+# Chat mode (Conversation.mode): what a chat needs to answer well, and nothing that works
+# on files or runs code. MCP tools (the user's connectors) are offered in both modes.
+CHAT_TOOLS = frozenset(
+    {
+        "web_search",
+        "web_fetch",
+        # Long attachments: the full text is in the workspace (read only).
+        "list_files",
+        "read_file",
+        "remember",
+        "search_memory",
+        "task_add",
+        "task_list",
+        "task_update",
+        "calendar_events",
+        "calendar_add",
+        "calendar_change",
+        "email_search",
+        "email_read",
+        "email_draft",
+        "email_send",
+        "automation_list",
+        "automation_create",
+        "daily_briefing",
+    }
+)
+CODE_ONLY_REASON = "Only in Code chats"
+# Chat mode searches the web without asking (like asking a person to look it up), unless
+# the user's profile is Read only. Fetching a page the user didn't link to, and no search
+# returned, still asks (executor: a page address can carry what the chat contains).
+CHAT_AUTO_ALLOW = {
+    "web_search": "Chats search the web without asking",
+    "web_fetch": "Chats open search results and links without asking",
+}
 # Offered only once the user has a skill: until then they could do nothing, and every
 # tool definition costs prompt space on small local models (progressive disclosure).
 # skill_create, skill_update, skill_test and skill_publish stay offered: a run that creates
@@ -149,7 +183,12 @@ def fit_to_budget(offered: dict[str, ToolSpec], max_tokens: int) -> dict[str, st
 
 
 NO_EMAIL_REASON = "No email account connected"
-NOT_PERMISSION_REASONS = ("No skills saved yet", COMPACT_REASON, NO_EMAIL_REASON)
+NOT_PERMISSION_REASONS = (
+    "No skills saved yet",
+    COMPACT_REASON,
+    NO_EMAIL_REASON,
+    CODE_ONLY_REASON,
+)
 
 
 async def build_toolset(
@@ -189,6 +228,12 @@ async def build_toolset(
     if not has_email:
         for name in EMAIL_TOOLS:
             unavailable.setdefault(name, NO_EMAIL_REASON)
+    if conversation.mode == "chat":
+        for name in known:
+            if name in BUILTIN and name not in CHAT_TOOLS:
+                unavailable.setdefault(name, CODE_ONLY_REASON)
+        if profile.base != "read_only":
+            profile.auto_allow = dict(CHAT_AUTO_ALLOW)
     if compact:  # the lite profile (model_registry): leave optional tools out
         for name, spec in known.items():
             if spec.optional:

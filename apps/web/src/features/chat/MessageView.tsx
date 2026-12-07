@@ -6,7 +6,7 @@ import { fileUrls } from "../../lib/api";
 import type { Message } from "../../lib/types";
 import { formatBytes } from "../../lib/uploads";
 import type { OutboxItem } from "../../offline/outbox";
-import { ToolCallCard, toolLabel } from "../tools/ToolCallCard";
+import { ToolCallCard, describeCall } from "../tools/ToolCallCard";
 import { ExternalLink } from "./ExternalLink";
 import type { LiveRun } from "./useChat";
 
@@ -368,6 +368,20 @@ function SteerNote({ text }: { text: string }) {
 
 const capitalise = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
+/** "searched the web 2 times · read 3 pages · used 1 tool", like a person would sum it up. */
+function summariseCalls(calls: Call[]): string[] {
+  const count = (name: string) => calls.filter((c) => c.tool_name === name).length;
+  const searches = count("web_search");
+  const pages = count("web_fetch");
+  const others = calls.length - searches - pages;
+  const times = (n: number) => (n === 1 ? "" : ` ${n} times`);
+  return [
+    searches ? `searched the web${times(searches)}` : null,
+    pages ? `read ${pages} ${pages === 1 ? "page" : "pages"}` : null,
+    others ? `used ${others} ${others === 1 ? "tool" : "tools"}` : null,
+  ].filter((s): s is string => s !== null);
+}
+
 function WorkPanel({
   items,
   callOf,
@@ -386,14 +400,10 @@ function WorkPanel({
   if (!calls.length && !thought) return null;
   const running = calls.find((c) => c.status === "running" || c.status === "approved");
   const failed = calls.filter((c) => ["failed", "refused", "denied", "expired", "interrupted"].includes(c.status)).length;
-  const summary = [
-    thought && !inProgress ? "Reasoning" : null,
-    calls.length ? `used ${calls.length} ${calls.length === 1 ? "tool" : "tools"}` : null,
-    failed ? `${failed} didn't work` : null,
-  ]
+  const summary = [thought && !inProgress ? "Reasoning" : null, ...summariseCalls(calls), failed ? `${failed} didn't work` : null]
     .filter(Boolean)
     .join(" · ");
-  const activity = running ? `Running ${toolLabel(running.tool_name)}…` : liveReasoning ? "Thinking…" : "Working…";
+  const activity = running ? `${describeCall(running).active}…` : liveReasoning ? "Thinking…" : "Working…";
 
   return (
     <details className="group/work rounded-lg border border-line text-sm" data-testid="work-panel">

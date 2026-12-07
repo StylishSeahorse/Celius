@@ -170,6 +170,8 @@ async def get_memory_settings(auth: CurrentAuth, db: DB, settings: AppSettings) 
         enabled=prefs.enabled,
         auto_extract=prefs.auto_extract,
         require_review=prefs.require_review,
+        recall_chats=prefs.recall_chats,
+        show_usage=prefs.show_usage,
         extract_categories=list(prefs.extract_categories),
         embeddings=settings.model_enable_embeddings,
         counts={

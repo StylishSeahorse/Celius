@@ -39,6 +39,8 @@ test("a suggested memory waits for review, then is used and shown", async ({ pag
   await expect(panel.getByTestId("memory").filter({ hasText: fact })).toBeVisible();
   await panel.getByRole("button", { name: "Close" }).click();
 
+  // What a reply used is shown only to those who ask for it (memory settings).
+  await page.request.put("/api/v1/memory/settings", { data: { show_usage: true } });
   await newChat(page);
   await send(page, "Which tea do I like?");
   const used = chat(page).getByTestId("memory-used").last();
@@ -49,6 +51,7 @@ test("a suggested memory waits for review, then is used and shown", async ({ pag
   // Clean up so other tests start from a known state.
   const created = (await memories(page, "active")).find((m) => m.content === fact)!;
   await page.request.delete(`/api/v1/memories/${created.id}`);
+  await page.request.put("/api/v1/memory/settings", { data: { show_usage: false } });
 });
 
 test("an incognito chat is not remembered", async ({ page }) => {

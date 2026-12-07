@@ -68,6 +68,12 @@ class Conversation(UUIDPrimaryKey, Timestamps, Base):
     reasoning: Mapped[bool | None] = mapped_column(Boolean)
     # Tool profile name (built-in or "custom:<id>"); None = the user's default.
     tool_profile: Mapped[str | None] = mapped_column(String(80))
+    # "chat": answers with web search, memory and the assistant tools (searches the web
+    # without asking). "code": also the workspace, files, Python, the shell and git, in the
+    # sandbox or on a remote machine, with the tool profile's approvals.
+    mode: Mapped[str] = mapped_column(
+        String(8), default="chat", server_default="chat", nullable=False
+    )
     active_branch_id: Mapped[uuid.UUID | None] = mapped_column(Uuid)
     # Optimistic concurrency: bumped on every durable change, checked on writes.
     version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)

@@ -122,6 +122,8 @@ class MemorySettings(BaseModel):
     enabled: bool
     auto_extract: bool
     require_review: bool
+    recall_chats: bool = True
+    show_usage: bool = False
     # Which kinds of memory extraction may propose.
     extract_categories: list[Category] = Field(default_factory=list)
     embeddings: bool  # configured on the server (read only)
@@ -132,6 +134,8 @@ class MemorySettingsUpdate(BaseModel):
     enabled: bool | None = None
     auto_extract: bool | None = None
     require_review: bool | None = None
+    recall_chats: bool | None = None
+    show_usage: bool | None = None
     extract_categories: list[Category] | None = None
 
 

@@ -63,6 +63,11 @@ class MemoryPrefs:
     auto_extract: bool
     require_review: bool
     extract_categories: tuple[str, ...] = DEFAULT_EXTRACT_CATEGORIES
+    # Whether excerpts of the user's other chats are recalled into a chat.
+    recall_chats: bool = True
+    # Whether replies show which memories and chats they were given ("Used 2 earlier
+    # chats"). Off by default: it is there to check, not to read under every answer.
+    show_usage: bool = False
 
 
 def prefs_from(settings: Settings, row: UserSettings | None) -> MemoryPrefs:
@@ -72,6 +77,8 @@ def prefs_from(settings: Settings, row: UserSettings | None) -> MemoryPrefs:
         enabled=saved.get("enabled", settings.memory_enabled),
         auto_extract=saved.get("auto_extract", settings.memory_auto_extraction),
         require_review=saved.get("require_review", settings.memory_require_review),
+        recall_chats=saved.get("recall_chats", settings.memory_recall_chats),
+        show_usage=saved.get("show_usage", False),
         extract_categories=tuple(c for c in categories if c in MEMORY_CATEGORIES)
         if isinstance(categories, list)
         else DEFAULT_EXTRACT_CATEGORIES,

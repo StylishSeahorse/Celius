@@ -55,6 +55,7 @@ async def create(client, headers, files=None, **kwargs) -> dict:
 
 
 async def chat(client, headers, text, sessionmaker, gateway, settings, sandbox=None, **conv):
+    conv.setdefault("mode", "code")  # skills run code: a Code chat
     created = await client.post("/api/v1/conversations", json=conv, headers=headers)
     conversation = created.json()
     sent = await client.post(
