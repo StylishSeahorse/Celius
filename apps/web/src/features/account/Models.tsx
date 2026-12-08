@@ -152,7 +152,8 @@ function ModelEntry({ entry, onSaved }: { entry: ModelRegistryEntry; onSaved: ()
           max={100}
           className={`${select} w-16`}
           defaultValue={limits.max_tool_iterations ?? ""}
-          placeholder={String(effective.max_tool_iterations)}
+          placeholder={effective.max_tool_iterations ? String(effective.max_tool_iterations) : "∞"}
+          title="Empty: the server's setting (none by default)"
           disabled={busy}
           aria-label={`Tool steps per reply for ${entry.model_id}`}
           onBlur={(e) => {

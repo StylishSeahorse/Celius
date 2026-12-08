@@ -293,6 +293,20 @@ async def test_iteration_limit_forces_an_answer(
     assert LIMIT_NOTE in last["messages"][-1]["content"]
 
 
+async def test_tool_steps_have_no_limit_by_default(
+    client, auth_headers, sessionmaker, gateway, settings, fake
+):
+    assert settings.tool_max_iterations == 0 and settings.tool_max_run_seconds == 0
+    fake.turns = [[{"name": "list_files", "arguments": {"path": str(i)}}] for i in range(40)]
+    fake.turns.append("Final.")
+    conv, sent = await start(client, auth_headers, tool_profile="developer")
+    await drain_runs(sessionmaker, gateway, settings)
+    assert await run_status(sessionmaker, sent["run"]["id"]) == RunStatus.completed
+    assert len(fake.requests) == 41
+    assert "tools" in fake.requests[-1]
+    assert all(LIMIT_NOTE not in str(m.get("content")) for m in fake.requests[-1]["messages"])
+
+
 async def test_tool_results_are_capped(client, auth_headers, sessionmaker, gateway, settings, fake):
     settings.tool_max_result_chars = 500
     conv = (

@@ -133,8 +133,10 @@ The model can call tools in the conversation's private workspace:
   the assistant read), can't override a "deny", and leaves anything unclear for you.
   Sending email, outside services (unless you allow them), secret-looking arguments and
   risky commands always ask; each approval shows the reviewer's reason
-- **Limits:** tool steps per reply (`TOOL_MAX_ITERATIONS`, 25), time per call and per
-  reply, output size; a call that already failed isn't retried unchanged
+- **Limits:** no limit on tool steps or tool time per reply unless you set one
+  (`TOOL_MAX_ITERATIONS`, `TOOL_MAX_RUN_SECONDS`); time per call and output size are
+  limited. A stuck model is caught by loop detection, and a call that already failed isn't
+  retried unchanged; Stop ends a reply at any time
 - Tool calls the model writes as text instead of a proper call are recovered, or removed
   with a note: they never show up in the chat as raw markup
 - **Scheduled tasks:** run a prompt every N minutes, daily or weekly
@@ -366,7 +368,7 @@ explanation. The ones you are most likely to change:
 | `MODEL_BASE_URL`, `MODEL_API_KEY` | | Your `llama-server` (`http://<gpu-pc>:8080/v1`) |
 | `MODEL_PARALLEL_REQUESTS` | 1 | Keep equal to llama-server's `--parallel` |
 | `TOOL_DEFAULT_PROFILE` | `standard` | Permission profile for new chats |
-| `TOOL_MAX_ITERATIONS` | 25 | Tool steps per reply ("continue" carries on) |
+| `TOOL_MAX_ITERATIONS`, `TOOL_MAX_RUN_SECONDS` | 0, 0 | Tool steps and total tool time per reply; 0 is no limit ("continue" carries on after a limit) |
 | `TOOL_SANDBOX_NETWORK` | true | Internet for code in the sandbox, through the egress proxy |
 | `TOOL_NETWORK_ENABLED`, `TOOL_WEB_ALLOWLIST` | true, empty | Web access for the worker's tools, optionally limited to some sites |
 | `EXA_API_KEY` | empty | Turns on `web_search`; searches use Exa credit |

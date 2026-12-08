@@ -210,8 +210,11 @@ class Settings(BaseSettings):
     web_search_max_results: int = Field(default=8, ge=1, le=25)
     # Excerpts per result most relevant to the query (Exa "highlights"), in characters.
     web_search_excerpt_chars: int = Field(default=1200, ge=200, le=10000)
-    tool_max_iterations: int = Field(default=25, ge=1, le=100)
-    tool_max_run_seconds: int = Field(default=900, ge=10)
+    # Tool steps, and total tool time, per reply: 0 (the default) is no limit. A stuck
+    # model is still caught by loop detection and by refusing a failed call made again
+    # unchanged; a single call still stops after TOOL_CALL_TIMEOUT_SECONDS.
+    tool_max_iterations: int = Field(default=0, ge=0, le=1000)
+    tool_max_run_seconds: int = Field(default=0, ge=0)
     tool_call_timeout_seconds: int = Field(default=120, ge=1, le=3600)
     tool_memory_mb: int = Field(default=1024, ge=64)
     tool_max_result_chars: int = Field(default=20_000, ge=500)
@@ -313,6 +316,13 @@ class Settings(BaseSettings):
             if secret.startswith("dev-insecure") or len(secret) < 32:
                 raise ValueError("APP_SECRET_KEY must be a random value of at least 32 characters")
         return self
+
+    def tool_budget_used(self, iterations: int, tool_ms: int) -> bool:
+        """Whether a reply has used all of its tool steps or tool time (0: no limit)."""
+        return bool(
+            (self.tool_max_iterations and iterations >= self.tool_max_iterations)
+            or (self.tool_max_run_seconds and tool_ms >= self.tool_max_run_seconds * 1000)
+        )
 
     @property
     def web_allowlist(self) -> list[str]:

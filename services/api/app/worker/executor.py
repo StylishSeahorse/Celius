@@ -773,9 +773,7 @@ class _Loop:
 
     def _apply_limits(self) -> None:
         p, settings = self.p, self.settings
-        over_iterations = p.iterations >= settings.tool_max_iterations
-        over_time = p.tool_ms >= settings.tool_max_run_seconds * 1000
-        if p.request.tools and (over_iterations or over_time):
+        if p.request.tools and settings.tool_budget_used(p.iterations, p.tool_ms):
             p.request.tools = None
             last = p.request.messages[-1]
             if last.role == "tool" and isinstance(last.content, str):
@@ -785,10 +783,7 @@ class _Loop:
         """Shown instead of tool-call markup the model wrote but that can't run."""
         p, settings = self.p, self.settings
         listed = ", ".join(names)
-        if p.toolset is not None and (
-            p.iterations >= settings.tool_max_iterations
-            or p.tool_ms >= settings.tool_max_run_seconds * 1000
-        ):
+        if p.toolset is not None and settings.tool_budget_used(p.iterations, p.tool_ms):
             return (
                 f"\n\n*(Stopped before running {listed}: this reply used all of its tool "
                 "steps. Send “continue” to carry on.)*"
@@ -1086,7 +1081,11 @@ class _Loop:
     async def _execute(self, row: ToolCall) -> str:
         p, settings = self.p, self.settings
         spec = p.toolset.known.get(row.tool_name) if p.toolset else None
-        remaining = settings.tool_max_run_seconds - p.tool_ms / 1000
+        remaining = (
+            settings.tool_max_run_seconds - p.tool_ms / 1000
+            if settings.tool_max_run_seconds
+            else float(settings.tool_call_timeout_seconds)
+        )
         if spec is None or remaining < 1:
             reason = "The tool time budget for this reply is used up" if spec else "Unknown tool"
             await self._set_final(

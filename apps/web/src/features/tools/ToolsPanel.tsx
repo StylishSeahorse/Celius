@@ -456,8 +456,14 @@ function Permissions() {
             : "Not configured: Python, shell, Git and document tools are off. See the deployment guide."}
         </p>
         <p className="text-xs text-muted">
-          Up to {settings.limits.max_iterations} tool steps and {Math.round(settings.limits.max_run_seconds / 60)} min of
-          tool time per reply; approvals expire after {settings.limits.approval_ttl_minutes} min.
+          {settings.limits.max_iterations
+            ? `Up to ${settings.limits.max_iterations} tool steps per reply`
+            : "No limit on tool steps per reply"}
+          {settings.limits.max_run_seconds
+            ? ` and ${Math.round(settings.limits.max_run_seconds / 60)} min of tool time`
+            : ""}
+          ; each call stops after {Math.round(settings.limits.call_timeout_seconds / 60) || 1} min, and approvals expire
+          after {settings.limits.approval_ttl_minutes} min.
           {settings.network_enabled
             ? settings.web_allowlist.length
               ? ` Web: only ${settings.web_allowlist.join(", ")}.`

@@ -371,9 +371,7 @@ async def checkpoint(
         return
     unfinished = [s for s in task.plan if s["status"] in ("pending", "in_progress")]
     if reason is None and run.status == RunStatus.completed and settings is not None:
-        out_of_steps = run.tool_iterations >= settings.tool_max_iterations or (
-            run.tool_ms >= settings.tool_max_run_seconds * 1000
-        )
+        out_of_steps = settings.tool_budget_used(run.tool_iterations, run.tool_ms)
         if out_of_steps and unfinished:
             reason = "The reply used all of its tool steps"
     outcome = run.status.value if isinstance(run.status, RunStatus) else str(run.status)
